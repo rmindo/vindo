@@ -12,7 +12,7 @@ import ReactDom from 'react-dom/client'
 
 import event from '@vindo/react/event'
 import http from '@vindo/react/request'
-import {isFunc, transformHTML} from '@vindo/react/util'
+import {isFunc, transformHTMLToJSX} from '@vindo/react/util'
 import {getStore, getState, persistent, createContext} from '@vindo/react/storage'
 
 
@@ -26,21 +26,6 @@ const persist = persistent(context)
  */
 const create = React.createElement
 
-
-
-/**
- * Convert back to space separated words
- * @param {string} str 
- * @returns 
- */
-function strip(str) {
-  return str
-    .split('-')
-    .map(word => {
-      return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()
-    })
-    .join(' ')
-}
 
 
 /**
@@ -60,9 +45,23 @@ function toNode(data) {
  * Get main content of the page
  * @param {object} children 
  */
-function getChildren(children) {
+function getContent(children) {
   for(var child of children) {
     if(child.tagName == 'MAIN') return child.children
+  }
+}
+
+
+/**
+ * Page state
+ * @param {string} href
+ */
+function pageState(href) {
+  const path = href.split(/\//)
+  return {
+    path: href,
+    base: path[1],
+    title: document.title
   }
 }
 
@@ -76,7 +75,7 @@ function getChildren(children) {
 function transform(path, children, components) {
   return create(View, {
     path,
-    component: transformHTML(children, components)
+    component: transformHTMLToJSX(children, components)
   })
 }
 
@@ -119,8 +118,8 @@ export function useState(initialState = {}) {
  * @param {object} components 
  */
 export function render({head, body}, components) {
-  var headRoot = ReactDom.createRoot(head)
-  var bodyRoot = ReactDom.createRoot(body)
+  const headRoot = ReactDom.createRoot(head)
+  const bodyRoot = ReactDom.createRoot(body)
     
 
   /**
@@ -128,13 +127,13 @@ export function render({head, body}, components) {
    */
   content.render = function render(data) {
     /**
-     * Transform back to react component object
+     * Transform back to react jsx object
      */
-    if(data.children) {
+    if(data.source == 'server') {
       data.children = transform(data.meta.path, toNode(data.children), components)
     }
-    if(data.meta.hydrate) {
-      data.children = transform(data.meta.path, getChildren(body.children), components)
+    if(data.source == 'browser') {
+      data.children = transform(data.meta.path, getContent(body.children), components)
     }
 
     headRoot.render(components.head(data.meta))
@@ -154,14 +153,13 @@ export function render({head, body}, components) {
    * Make sure the entire page has finished loading, including all dependent resources (images, scripts, CSS files, etc.).
    */
   window.onload = function onload() {
-    const data = document.getElementById('hydrate')
     /**
      * Persistent data from history state and local storage
      */
     context.add(window.history.state)
     context.add(persist.data())
 
-    content.render(JSON.parse(data.textContent))
+    content.render({meta: pageState(location.pathname), source: body.dataset.source})
   }
 }
 
@@ -185,7 +183,7 @@ export function Provider({children}) {
  * Find current route
  * @param {object} props
  */
-export function Content({children, meta, ...props}) {
+export function Content({children, meta, onChange, ...props}) {
   /**
    * Render content
    */
@@ -193,8 +191,11 @@ export function Content({children, meta, ...props}) {
     if(!props.path) {
       throw new ReferenceError(`Property 'path' is required for View component.`)
     }
-    
+
     if(props.path == meta.path) {
+      if(onChange) {
+        onChange(props)
+      }
       if(isFunc(props.component)) {
         return create(props.component, context.data)
       }
@@ -272,17 +273,9 @@ Link.redirect = function redirect(href) {
 Link.skip = function skip(href, data = {}) {
   Link.push(href, data)
 
-  const path = href.split(/\//)
-  const name = path.at(-1)
-
   context.add(data)
   context.add({
-    meta: {
-      name,
-      path: href,
-      base: path[1],
-      title: strip(name)
-    }
+    meta: pageState(href)
   })
   content.render({meta: context.meta})
 }

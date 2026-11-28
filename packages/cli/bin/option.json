@@ -8,8 +8,10 @@
     "output": "./public",
     "bundleName": "main"
   },
-  "sass": {
-    "style": "compressed"
+  "compileSass": {
+    "option": {
+      "style": "compressed"
+    }
   },
   "settings": {
     "bundle": true,

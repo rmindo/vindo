@@ -1,5 +1,6 @@
 const util = require('./util')
 const option = require('./option')
+const { compile } = require('sass')
 
 
 const file = util.file
@@ -56,15 +57,18 @@ function getArgs() {
  * Get build option and arguments
  */
 function getOption() {
-	var opt = object.merge(option.buildOptions, vindo.buildOptions)
+	var opt = {}
+	
+	var opt = object.merge(opt, option.buildOptions)
+	var opt = object.merge(opt, vindo.buildOptions)
 	var opt = object.merge(opt, getArgs())
+	var sass = object.merge(option.compileSass, vindo.buildOptions.compileSass)
 
 	return {
 		...opt,
+		compileSass: sass,
 		name: vindo.name,
-		sass: option.sass,
 		settings: option.settings,
-
 		entry: resolve.root(opt.entry),
 		chunk: resolve.root(opt.output, 'chunk.jsx'),
 		template: resolve.bindir('builder', 'template.js'),

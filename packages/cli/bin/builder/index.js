@@ -174,7 +174,7 @@ async function startBundle(opt) {
 	})
 
 	if(file.exists(opt.chunk)) {
-		// file.unlink(opt.chunk)
+		file.unlink(opt.chunk)
 	}
 }
 

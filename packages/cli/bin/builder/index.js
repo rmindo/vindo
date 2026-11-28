@@ -53,7 +53,7 @@ async function getChunk(opt) {
 				_file = parentPath
 				name = getname(parentPath)
 			}
-			code.push(`import ${name} from '${_file}'`, `data.${name} = ${name}`)
+			code.push(`import ${name} from '${_file}'`, `data[${name}.name] = ${name}`)
 		}
 	}
 	return code
@@ -216,7 +216,7 @@ async function startCompile(opt) {
 			const url = resolve.root(opt.compileSass.input, item.name)
 			
 			if(file.exists(url)) {
-				const css = sass.compile(url).css
+				const css = sass.compile(url, opt.compileSass.option).css
 
 				const out = resolve.root(
 					output,

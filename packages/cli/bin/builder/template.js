@@ -15,7 +15,7 @@ const data = {}
 
 
 if(data.head || data.body) {
-  throw new SyntaxError(`Component name '${data.head ? 'head' : 'body'}' is a reserved name for SSR client components.`)
+  throw new SyntaxError(`Component name '${data.head ? 'head' : 'body'}' is reserved for internal use.`)
 }
 
 data.head = function head(meta) {
@@ -32,8 +32,17 @@ data.body = function body({meta}) {
     children = React.Children.toArray(children)
   }
 
+  function onChange(data) {
+    if(data.title) {
+      document.title = data.title
+    }
+  }
+
   return React.Children.map(children, (child, key) => {
-    return React.cloneElement(child, {key, ...arguments[0]})
+    if(!child) {
+      return
+    }
+    return React.cloneElement(child, {key, onChange, ...arguments[0]})
   })
 }
 

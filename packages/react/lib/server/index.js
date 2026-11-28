@@ -11,13 +11,14 @@ const fs = require('fs')
 const path = require('path')
 const React = require('react')
 const ReactDom = require('react-dom/server')
-const {isArr, isFunc, isStr, merge, reducer} = require('@vindo/react/util')
+const {isArr, isFunc, isStr, merge, reduce} = require('@vindo/react/util')
 
 /**
  * Shorthand
  */
 const clone = React.cloneElement
 const create = React.createElement
+const toString = ReactDom.renderToString
 
 
 /**
@@ -63,7 +64,7 @@ function resolve(...sub) {
  * @param {object} html 
  */
 function html(obj) {
-  const str = ReactDom.renderToString(obj)
+  const str = toString(obj)
   /**
    * Capture unchanged charSet attribute
    */
@@ -89,7 +90,6 @@ function html(obj) {
  * @param bundle
  */
 function head(children, data, bundle) {
-  const meta = data.meta
 
   if(!isArr(children)) {
     children = [children]
@@ -105,25 +105,15 @@ function head(children, data, bundle) {
   }
 
 
-  if(meta.bundle) {
-    if(data.children) {
-      meta.hydrate = true
-    }
-    /**
-     * Inject bundle script by default. It can be disabled using meta.bundle = false
-     */
-    if(bundle.file) {
-      children = children.concat(
-        create('script', {key: 1, id: 'bundle', type: 'module', src: bundle.file})
-      )
-    }
-    /**
-     * Metadata
-     */
+  /**
+   * Inject bundle script by default. It can be disabled using meta.bundle = false
+   */
+  if(data.meta.bundle && bundle.file) {
     children = children.concat(
-      create('script', {key: 1, id: 'hydrate', type: 'application/json'}, JSON.stringify({meta}))
+      create('script', {key: 1, id: 'bundle', type: 'module', src: bundle.file})
     )
   }
+
   return children
 }
 
@@ -240,6 +230,7 @@ function getReactDOM(bundle, data) {
   
 
   function children(child, key) {
+
     /**
      * Add script and bundle to the head component
      */
@@ -256,7 +247,8 @@ function getReactDOM(bundle, data) {
       return clone(child, {
         key,
         ...child.props,
-        children: body(child.props.children, data)
+        children: body(child.props.children, data),
+        ['data-source']: data.children && 'browser',
       })
     }
   }
@@ -286,17 +278,15 @@ function getState(request) {
     state.type = type
   }
 
-  if(['fetch', 'update'].includes(type)) {
-    switch(request.method) {
-      case 'GET':
-        merge(state.data, request.query)
-        break
-      case 'POST':
-        merge(state.data, request.body)
-        break
-    }
-    state.eventId = make(request.method, request.pathname.slice(1))
+  switch(request.method) {
+    case 'GET':
+      merge(state.data, request.query)
+      break
+    case 'POST':
+      merge(state.data, request.body)
+      break
   }
+  state.eventId = make(request.method, request.pathname.slice(1))
 
   return state
 }
@@ -309,6 +299,7 @@ exports.server = function server(conf = {}) {
   return async function(request, response, next, {meta, vindo, events}) {
     meta.create({
       bundle: true,
+      base: request.base,
       path: request.pathname
     })
     /**
@@ -358,9 +349,9 @@ exports.server = function server(conf = {}) {
           if(!events.has(state.eventId)) {
             throw new Error(`No ${request.method} response initiated for ${request.pathname}.`)
           }
-          var data = await events.emit(state.eventId, state.data)
-
-          return response.json(data)
+          return response.json(
+            await events.emit(state.eventId, state.data)
+          )
         /**
          * Update page
          */
@@ -368,7 +359,7 @@ exports.server = function server(conf = {}) {
         case 'update':
           if(data) {
             if(meta.bundle && data.children) {
-              data.children = ReactDom.renderToString(reducer(data.children))
+              data.children = toString(data.children)
             }
             return response.json(data)
           }
@@ -391,10 +382,10 @@ exports.server = function server(conf = {}) {
     }
 
     /**
-     * Render on first request
+     * Render component
      */
     events.on('__render', function(children) {
-      return dispatch(state.type, {children, meta: meta.data})
+      return dispatch(state.type, {children: reduce(state.type, children), meta: meta.data, source: 'server'})
     })
 
     await dispatch(state.type)

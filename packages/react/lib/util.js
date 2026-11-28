@@ -13,6 +13,11 @@ import runtime from 'react/jsx-runtime'
 
 const assign = Object.assign
 const isArray = Array.isArray
+const clone = React.cloneElement
+const create = React.createElement
+
+
+const INPUT_FIELDS = ['INPUT','OPTION','TEXTAREA']
 
 
 /**
@@ -84,11 +89,12 @@ export function to16CharHash(str) {
 
 /**
  * Reduce object to necessary props
+ * @param {array|object} type 
  * @param {array|object} children 
  */
-export function reducer(children) {
+export function reduce(type, children) {
   if(!children) {
-    return []
+    return
   }
   if(!isArr(children)) {
     children = [children]
@@ -97,59 +103,107 @@ export function reducer(children) {
   return children.map((child, key) => {
     if(isFunc(child.type)) {
       if(/^default_1/.test(child.type.name)) {
-        throw new ReferenceError(`Each component function must be named exactly the same as its file.`)
+        throw new ReferenceError(`Component function must be named exactly the same as the id of the top-level element.`)
       }
-      return React.createElement('div', {key, id: child.type.name})
+      switch(type) {
+        case 'route':
+        case 'update':
+          return create('i', {key, 'data-name': child.type.name})
+        case 'initial':
+          return create((props) => {
+            return clone(child.type(props), {'data-name': child.type.name})
+          }, {key})
+      }
     }
 
     if(child.props?.children) {
-      return React.cloneElement(child, {key, ...child.props}, reducer(child.props.children))
+      return clone(child, {key, ...child.props}, reduce(type, child.props.children))
     }
     return child
   })
 }
 
 
+/**
+ * To camel case
+ * @param {string} str 
+ */
 function toCamelCase(str) {
   return str.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase())
 }
 
 
 /**
- * Transform back to react object
+ * Transform back to react jsx object
+ * @param {object} children 
+ * @param {object} components 
  */
-export function transformHTML(children, components) {
+export function transformHTMLToJSX(children, components) {
   
   return Array.from(children, (child, key) => {
-    const length = child.children.length
+    if(child.data) {
+      return child.data
+    }
 
-
-    const attributes = Object.fromEntries(
+    /**
+     * Convert HTML attributes to React properties
+     */
+    const properties = Object.fromEntries(
       Array.from(child.attributes, attr => {
         return [attr.name, attr.value]
       })
     )
-    delete attributes.selected
 
+    /**
+     * Set default value on input fields
+     */
+    switch(child.tagName) {
+      case 'INPUT':
+      case 'TEXTAREA':
+        if(child.value) {
+          properties.defaultValue = child.value
+        }
+    }
 
-    if(child.children) {
-      if(!['INPUT','OPTION','TEXTAREA'].includes(child.tagName)) {
+    /**
+     * Exclude it from jsx
+     */
+    INPUT_FIELDS.forEach((item) => {
+      switch(item) {
+        case 'OPTION':
+          delete properties.selected
+          break
+        default:
+          delete properties.value
+      }
+    })
+    /**
+     * Hydrate component
+     */
+    if(components[child.dataset.name]) {
+      return runtime.jsx(components[child.dataset.name], properties, key)
+    }
+
+    /**
+     * Recursive node
+     */
+    const length = child.childNodes.length
+    if(child.childNodes) {
+      if(!INPUT_FIELDS.includes(child.tagName)) {
         if(length == 0) {
-          attributes.children = child.textContent
+          properties.children = child.textContent
         }
         else {
-          attributes.children = transformHTML(child.children, components)
+          properties.children = transformHTMLToJSX(child.childNodes, components)
         }
       }
     }
-    
-    if(components[child.id]) {
-      return runtime.jsx(components[child.id], attributes, key)
-    }
 
-
-    if(attributes.style) {
-      const style = attributes.style.split(';').map(item => {
+    /**
+     * Convert HTML style attributes to jsx style format
+     */
+    if(properties.style) {
+      const style = properties.style.split(';').map(item => {
         const str = item.split(':')
         
         return [
@@ -157,9 +211,12 @@ export function transformHTML(children, components) {
           str[1]?.trim()
         ]
       })
-      attributes.style = Object.fromEntries(style.filter(([_, value]) => value !== undefined))
+      properties.style = Object.fromEntries(style.filter(([_, value]) => value !== undefined))
     }
 
-    return runtime[(length > 1) ? 'jsxs' : 'jsx'](child.localName, attributes, key)
+    /**
+     * Convert node to jsx
+     */
+    return runtime[(length > 1) ? 'jsxs' : 'jsx'](child.localName, properties, key)
   })
 }

@@ -11,6 +11,7 @@ declare module '@vindo/react/client' {
   }
   type ViewType = {
     path: string
+    title?: string
     component: React.FC
   }
   type LinkPropsType = {

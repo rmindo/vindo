@@ -19,7 +19,7 @@ import storage from '@vindo/react/storage'
 
 const content = {}
 const context = storage.createContext({event})
-const persist = storage.persistent(context)
+const persistentStorage = storage.persistent(context)
 
 
 
@@ -145,7 +145,7 @@ export function render({head, body}, components) {
      * Persistent data from history state and local storage
      */
     context.add(window.history.state)
-    context.add(persist.data())
+    context.add(persistentStorage.data())
 
     content.render({meta: pageState(location.pathname), source: body.dataset.source})
   }

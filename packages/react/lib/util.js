@@ -21,11 +21,30 @@ const INPUT_FIELDS = ['INPUT','OPTION','TEXTAREA']
 
 
 /**
+ * Default
+ */
+export default {
+  copy,
+  merge,
+  isObj,
+  isArr,
+  isNum,
+  isStr,
+  isFunc,
+  toHash,
+  reduce,
+  toCamelCase,
+  to16CharHash,
+  transformHTMLToJSX
+}
+
+
+/**
  * Create a shallow copy of the object
  * @param {object} obj
  */
 export function copy(obj) {
-  if(isStr(obj)) {
+  if(!isObj(obj)) {
     throw new TypeError('The expected argument must be an object.')
   }
   return {...obj}
@@ -36,9 +55,6 @@ export function merge(origin, ...obj) {
 }
 export function isArr(arg) {
   return isArray(arg) && arg.constructor === Array
-}
-export function isMore(val) {
-  return isObj(val) || val == undefined ? 'jsx' : 'jsxs'
 }
 export function isNum(val) {
   return val && typeof val === 'number' && {}.toString.call(val) === '[object Number]'
@@ -60,6 +76,15 @@ export function isObj(val) {
  */
 export function toHash(obj) {
   return to16CharHash(JSON.stringify(obj))
+}
+
+
+/**
+ * To camel case
+ * @param {string} str 
+ */
+export function toCamelCase(str) {
+  return str.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase())
 }
 
 
@@ -125,15 +150,6 @@ export function reduce(type, children) {
 
 
 /**
- * To camel case
- * @param {string} str 
- */
-function toCamelCase(str) {
-  return str.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase())
-}
-
-
-/**
  * Transform back to react jsx object
  * @param {object} children 
  * @param {object} components 
@@ -177,8 +193,9 @@ export function transformHTMLToJSX(children, components) {
           delete properties.value
       }
     })
+
     /**
-     * Hydrate component
+     * Recreate component
      */
     if(components[child.dataset.name]) {
       return runtime.jsx(components[child.dataset.name], properties, key)

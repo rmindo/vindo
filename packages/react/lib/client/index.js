@@ -22,6 +22,11 @@ const context = storage.createContext({event})
 const persistentStorage = storage.persistent(context)
 
 
+/**
+ * Component Holder
+ */
+export function View() {}
+
 
 /**
  * Update DOM
@@ -150,12 +155,6 @@ export function render({head, body}, components) {
     content.render({meta: pageState(location.pathname), source: body.dataset.source})
   }
 }
-
-
-/**
- * Component Holder
- */
-export function View() {}
 
 
 /**

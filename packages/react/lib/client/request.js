@@ -10,7 +10,7 @@
 import {merge, isObj, isArr} from '@vindo/react/util'
 
 
-const requestTypes = [
+const REQUEST_TYPES = [
   'store',
   'fetch',
   'route',
@@ -144,7 +144,7 @@ function setPayload(data) {
  * State request
  */
 export function request({data, path, type, ...args}) {
-  if(!requestTypes.includes(type)) {
+  if(!REQUEST_TYPES.includes(type)) {
     throw new ReferenceError(`Invalid request type.`)
   }
   

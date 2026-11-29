@@ -10,45 +10,25 @@
 import React from 'react'
 import ReactDom from 'react-dom/client'
 
+import util from '@vindo/react/util'
 import event from '@vindo/react/event'
-import http from '@vindo/react/request'
-import {isFunc, transformHTMLToJSX} from '@vindo/react/util'
-import {getStore, getState, persistent, createContext} from '@vindo/react/storage'
+import request from '@vindo/react/request'
+import storage from '@vindo/react/storage'
 
 
 
 const content = {}
-const context = createContext({event})
-const persist = persistent(context)
-
-/**
- * Shorthand
- */
-const create = React.createElement
+const context = storage.createContext({event})
+const persist = storage.persistent(context)
 
 
 
 /**
- * Create a template to store the HTML string and return as node
- * @param {} data
+ * Update DOM
+ * @param {object} params
  */
-function toNode(data) {
-  const temp = document.createElement('template')
-  if(data) {
-    temp.innerHTML = data
-  }
-  return temp.content.children
-}
-
-
-/**
- * Get main content of the page
- * @param {object} children 
- */
-function getContent(children) {
-  for(var child of children) {
-    if(child.tagName == 'MAIN') return child.children
-  }
+function update({path, type = 'update', ...data}) {
+  request.get({path, type, data}).then((data) => content.render(data, type))
 }
 
 
@@ -73,24 +53,32 @@ function pageState(href) {
  * @param {object} components
  */
 function transform(path, children, components) {
-  return create(View, {
+  return React.createElement(View, {
     path,
-    component: transformHTMLToJSX(children, components)
+    component: util.transformHTMLToJSX(getContent(children), components)
   })
 }
 
 
 /**
- * Update DOM
- * @param {object} params
+ * Get main content of the page
+ * @param {object} children 
  */
-function update({path, type = 'update', ...data}) {
-  const args = {
-    data,
-    type,
-    path,
+function getContent(children) {
+
+  if(util.isStr(children)) {
+    const temp = document.createElement('template')
+    if(children) {
+      temp.innerHTML = children
+    }
+    return temp.content.children
   }
-  http.get(args).then((data) => content.render(data, type))
+  
+  if(children instanceof HTMLCollection) {
+    for(var child of children) {
+      if(child.tagName == 'MAIN') return child.children
+    }
+  }
 }
 
 
@@ -99,7 +87,7 @@ function update({path, type = 'update', ...data}) {
  * @param {object} initialState
  */
 export function useStore(initialState = {}) {
-  return getStore(initialState, context)
+  return storage.getStore(initialState, context)
 }
 
 
@@ -108,7 +96,7 @@ export function useStore(initialState = {}) {
  * @param {object} initialState
  */
 export function useState(initialState = {}) {
-  return getState(initialState, context, content.render)
+  return storage.getState(initialState, context, content.render)
 }
 
 
@@ -130,10 +118,10 @@ export function render({head, body}, components) {
      * Transform back to react jsx object
      */
     if(data.source == 'server') {
-      data.children = transform(data.meta.path, toNode(data.children), components)
+      data.children = transform(data.meta.path, data.children, components)
     }
     if(data.source == 'browser') {
-      data.children = transform(data.meta.path, getContent(body.children), components)
+      data.children = transform(data.meta.path, body.children, components)
     }
 
     headRoot.render(components.head(data.meta))
@@ -187,7 +175,7 @@ export function Content({children, meta, onChange, ...props}) {
   /**
    * Render content
    */
-  return create('main', props, React.Children.map(children, ({props}) => {
+  return React.createElement('main', props, React.Children.map(children, ({props}) => {
     if(!props.path) {
       throw new ReferenceError(`Property 'path' is required for View component.`)
     }
@@ -196,8 +184,8 @@ export function Content({children, meta, onChange, ...props}) {
       if(onChange) {
         onChange(props)
       }
-      if(isFunc(props.component)) {
-        return create(props.component, context.data)
+      if(util.isFunc(props.component)) {
+        return React.createElement(props.component, context.data)
       }
       return props.component
     }
@@ -214,7 +202,7 @@ export function Link({path, data, text, skip = false, disabled, children, ...pro
     throw new ReferenceError(`No path property found or no value provided on property path.`)
   }
 
-  return create('a', {
+  return React.createElement('a', {
     ...props,
     href: path,
     onClick(e) {

@@ -143,7 +143,7 @@ function setPayload(data) {
 /**
  * State request
  */
-export function request({data, path, type, ...args}) {
+function request({data, path, type, ...args}) {
   if(!REQUEST_TYPES.includes(type)) {
     throw new ReferenceError(`Invalid request type.`)
   }

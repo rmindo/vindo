@@ -29,6 +29,19 @@ export const listners = {}
 
 
 /**
+ * Default
+ */
+export default {
+  watch,
+  getState,
+  getStore,
+  persistent,
+  createContext,
+  updateListeners
+}
+
+
+/**
  * Get data from local storage related to the current hostname
  */
 function data() {
@@ -76,6 +89,7 @@ function remove(keys) {
     localStorage.removeItem(location.hostname.concat('/', key))
   }
 }
+
 
 /**
  * Add storage to the global context

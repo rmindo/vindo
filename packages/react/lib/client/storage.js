@@ -8,7 +8,7 @@
 
 
 import React from 'react'
-import http from '@vindo/react/request'
+import router from '@vindo/react/router'
 import {copy, isStr, isObj, isFunc, merge, toHash} from '@vindo/react/util'
 
 
@@ -219,10 +219,9 @@ export function getStore(initialState, context) {
 /**
  * Get state
  * @param {object} initialState 
- * @param {object} context 
  * @param {function} callback 
  */
-export function getState(initialState = {}, context, callback) {
+export function getState(initialState = {}) {
   const {current} = React.useRef({})
   const [state, setState] = React.useState(initialState)
 
@@ -260,20 +259,19 @@ export function getState(initialState = {}, context, callback) {
           setState(dataState)
         }
       }
-      context.add({updating: false})
     },
     /**
      * Send GET request to the server
      */
     get(data) {
       if(isObj(data)) {
-        return http.get({data})
+        return router.pipe(setState).get({data})
       }
       if(isStr(data)) {
-        return http.get(arguments)
+        return router.pipe(setState).get(arguments)
       }
       if(isFunc(data)) {
-        return http.get({}).then(data)
+        return router.pipe(setState).get({}).pipe(data)
       }
     },
     /**
@@ -281,13 +279,13 @@ export function getState(initialState = {}, context, callback) {
      */
     post(data) {
       if(isObj(data)) {
-        return http.post({data})
+        return router.pipe(setState).post({data})
       }
       if(isStr(data)) {
-        return http.post(arguments)
+        return router.pipe(setState).post(arguments)
       }
       if(isFunc(data)) {
-        return http.post({}).then(data)
+        return router.pipe(setState).post({}).pipe(data)
       }
     },
     /**
@@ -295,7 +293,7 @@ export function getState(initialState = {}, context, callback) {
      */
     update(data) {
       if(isObj(data)) {
-        http.post({type: 'update', data: merge(state, data)}).then(callback)
+        return router.post({type: 'update', data: merge(state, data)}).then(window.render)
       }
     },
   },
@@ -303,9 +301,6 @@ export function getState(initialState = {}, context, callback) {
     get(target, key) {
       if(target[key]) {
         return target[key]
-      }
-      if(context.updating) {
-        merge(current, context.state)
       }
       return current[key]
     }

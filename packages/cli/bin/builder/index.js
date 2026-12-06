@@ -21,18 +21,26 @@ function getname(val) {
 	return file.path.parse(val).name
 }
 
+/**
+ * To camel case
+ * @param {string} str 
+ */
+function toCamelCase(str) {
+  return str.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase())
+}
+
 
 /**
  * Get chunk
- * @param {string} opt 
+ * @param {string} entry 
+ * @param {string} cb 
  */
-async function getChunk(opt) {
-	var entry = resolve.dirname(opt.entry)
+async function getChunk(entry, cb) {
 	var files = await file.readdir(entry, {recursive: true})
 	
-	var code = []
+	var data = []
 	if(!files) {
-		return code
+		return data
 	}
 
 	for(var {name, parentPath} of files) {
@@ -41,22 +49,17 @@ async function getChunk(opt) {
 		}
 
 		var name = getname(name)
-		var parent = getname(parentPath)
-		if(name == 'index' && parent == 'react' || parent == 'pages') {
-			continue
-		}
+		var path = file.path.join(parentPath, name)
 
-		if(name) {
-			var _file = file.path.join(parentPath, name)
-
-			if(name == 'index') {
-				_file = parentPath
-				name = getname(parentPath)
-			}
-			code.push(`import ${name} from '${_file}'`, `data[${name}.name] = ${name}`)
+		if(name == 'index') {
+			path = parentPath
+			name = getname(path)
 		}
+		name = toCamelCase(name)
+
+		data.push(`import ${name} from '${path}'`, cb ? cb(name) : null)
 	}
-	return code
+	return data
 }
 
 
@@ -70,10 +73,7 @@ async function getImports(entry, data) {
 	var matches = data.matchAll(/(?<!\/\/.*)(?<!\/\*.*)import\s(.*)\sfrom.*('|"|\/)([a-zA-Z0-9_-]+)('|")/g)
 
 	for(var item of matches) {
-		if(/(\.\/|)components\//.test(item[0])) {
-			imp.push(`var ${item[1]} = ${item[3]}`)
-		}
-		else if(/(\.\/)/.test(item[0])) {
+		if(/(\.\/)/.test(item[0])) {
 			imp.push(item[0].replace(/('|")(\.\/)/, `$1${resolve.dirname(entry)}/`))
 		}
 		else {
@@ -101,7 +101,7 @@ async function getComponents(opt) {
 		}
 	}
 
-	return data.concat(await getChunk(opt))
+	return data.concat(await getChunk(opt.components, (name) => `components[${name}.name] = ${name}`))
 }
 
 
@@ -123,13 +123,13 @@ async function startBuild(opt) {
 	const comp = await getComponents(opt)
 
 	const code = string.replace(temp, {
-		REACT_COMPONENTS: comp.join('\n'),
-		IMPORTED_COMPONENTS: impo.join('\n'),
+		IMPORTS: impo.join('\n'),
+		COMPONENTS: comp.join('\n'),
 		HEAD_COMPONENT: data.match(/<head.*>((.|\n)*)<\/head>/g)[0],
 		BODY_COMPONENT: data.match(/<body.*>((.|\n)*)<\/body>/g)[0]
 	})
 
-	await file.promises.writeFile(opt.chunk, code, {flag: 'w'})
+	await file.promises.writeFile(opt.bundle, code, {flag: 'w'})
 }
 
 
@@ -140,7 +140,7 @@ async function startBuild(opt) {
  */
 async function startBundle(opt) {
 
-	if(!file.exists(opt.chunk)) {
+	if(!file.exists(opt.bundle)) {
 		return
 	}
 
@@ -148,7 +148,7 @@ async function startBundle(opt) {
 		...opt.settings,
 		minify: opt.minify,
 		outfile: opt.outfile,
-		entryPoints: [opt.chunk],
+		entryPoints: [opt.bundle],
 	})
 	const meta = Object.keys(build.metafile.outputs)[0]
 
@@ -173,8 +173,8 @@ async function startBundle(opt) {
 		}
 	})
 
-	if(file.exists(opt.chunk)) {
-		file.unlink(opt.chunk)
+	if(file.exists(opt.bundle)) {
+		file.unlink(opt.bundle)
 	}
 }
 
@@ -208,22 +208,19 @@ async function startCompile(opt) {
 	const files = await file.readdir(input)
 	for(var item of files) {
 
-		if(!/.scss/g.test(item.name)) {
+		if(!item.isFile() || !/.scss/g.test(item.name)) {
 			continue
 		}
 		
-		if(item.isFile()) {
-			const url = resolve.root(opt.compileSass.input, item.name)
-			
-			if(file.exists(url)) {
-				const css = sass.compile(url, opt.compileSass.option).css
+		const url = resolve.root(opt.compileSass.input, item.name)
+		if(file.exists(url)) {
+			const css = sass.compile(url, opt.compileSass.option).css
 
-				const out = resolve.root(
-					output,
-					item.name.replace(/\.scss/, '.css')
-				)
-				await file.promises.writeFile(out, css, {flag: 'w'})
-			}
+			const out = resolve.root(
+				output,
+				item.name.replace(/\.scss/, '.css')
+			)
+			await file.promises.writeFile(out, css, {flag: 'w'})
 		}
 	}
 }

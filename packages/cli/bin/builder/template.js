@@ -5,27 +5,31 @@ import * as client from '@vindo/react/client'
 /**
  * This will be the holder of all components that will be imported
  */
-const data = {}
+const pages = {}
+const components = {}
 
 /**
- * Template for components to be imported
+ * All imports from root component (react/index) will be here
  */
-{IMPORTED_COMPONENTS}
-{REACT_COMPONENTS}
+{IMPORTS}
+/**
+ * All components from react/components will be here
+ */
+{COMPONENTS}
 
 
-if(data.head || data.body) {
-  throw new SyntaxError(`Component name '${data.head ? 'head' : 'body'}' is reserved for internal use.`)
+if(components.head || components.body) {
+  throw new SyntaxError(`Component name '${components.head ? 'head' : 'body'}' is reserved for internal use.`)
 }
 
-data.head = function head(meta) {
+components.head = function head(meta) {
   const {props:{children}} = React.cloneElement((
     {HEAD_COMPONENT}
   ))
   return children
 }
 
-data.body = function body({meta}) {
+components.body = function body({meta}) {
   var {props:{children}} = React.cloneElement(({BODY_COMPONENT}))
 
   if(!Array.isArray(children)) {
@@ -40,10 +44,15 @@ data.body = function body({meta}) {
 
   return React.Children.map(children, (child, key) => {
     if(!child) {
-      return
+      return child
     }
-    return React.cloneElement(child, {key, onChange, ...arguments[0]})
+
+    const data = arguments[0]
+    if(!data.children) {
+      delete data.children
+    }
+    return React.cloneElement(child, {key, onChange, ...data})
   })
 }
 
-client.render(document, data)
+client.render(document, {pages, components})

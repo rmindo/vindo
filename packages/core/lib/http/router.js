@@ -519,7 +519,7 @@ async function isFromDefault(route, args) {
   /**
    * No methods/default found, and already ended response, and allow wildcard routing
    */
-  if(!methods || !isFunc(methods.default) || isEnded(args[2]) || !args[3].wildcard && !isAbsolute(route.path) && !isPathEqual(route)) {
+  if(!methods || !isFunc(methods.default) || isEnded(args[2]) || !args[3].wildcardIndex && !isAbsolute(route.path) && !isPathEqual(route)) {
     return false
   }
 

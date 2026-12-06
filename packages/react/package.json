@@ -38,13 +38,21 @@
       "types": "./index.d.ts",
       "default": "./lib/client/index.js"
     },
-    "./request": {
+    "./patcher": {
       "types": "./index.d.ts",
-      "default": "./lib/client/request.js"
+      "default": "./lib/client/patcher.js"
+    },
+    "./router": {
+      "types": "./index.d.ts",
+      "default": "./lib/client/router.js"
     },
     "./storage": {
       "types": "./index.d.ts",
       "default": "./lib/client/storage.js"
+    },
+    "./reducer": {
+      "types": "./index.d.ts",
+      "default": "./lib/server/reducer.js"
     }
   },
   "author": "Ruel Mindo",

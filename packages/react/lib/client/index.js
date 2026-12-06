@@ -12,12 +12,19 @@ import ReactDom from 'react-dom/client'
 
 import util from '@vindo/react/util'
 import event from '@vindo/react/event'
-import request from '@vindo/react/request'
+import router from '@vindo/react/router'
+import patcher from '@vindo/react/patcher'
 import storage from '@vindo/react/storage'
 
 
+/**
+ * Cache component for later use
+ */
+const cache = new Map()
 
-const content = {}
+/**
+ * Global context
+ */
 const context = storage.createContext({event})
 const persistentStorage = storage.persistent(context)
 
@@ -25,65 +32,8 @@ const persistentStorage = storage.persistent(context)
 /**
  * Component Holder
  */
-export function View() {}
-
-
-/**
- * Update DOM
- * @param {object} params
- */
-function update({path, type = 'update', ...data}) {
-  request.get({path, type, data}).then((data) => content.render(data, type))
-}
-
-
-/**
- * Page state
- * @param {string} href
- */
-function pageState(href) {
-  const path = href.split(/\//)
-  return {
-    path: href,
-    base: path[1],
-    title: document.title
-  }
-}
-
-
-/**
- * Transform to nested component tree object
- * @param {string} path 
- * @param {object} children 
- * @param {object} components
- */
-function transform(path, children, components) {
-  return React.createElement(View, {
-    path,
-    component: util.transformHTMLToJSX(getContent(children), components)
-  })
-}
-
-
-/**
- * Get main content of the page
- * @param {object} children 
- */
-function getContent(children) {
-
-  if(util.isStr(children)) {
-    const temp = document.createElement('template')
-    if(children) {
-      temp.innerHTML = children
-    }
-    return temp.content.children
-  }
-  
-  if(children instanceof HTMLCollection) {
-    for(var child of children) {
-      if(child.tagName == 'MAIN') return child.children
-    }
-  }
+export function View(props) {
+  return util.create(View, props)
 }
 
 
@@ -101,49 +51,41 @@ export function useStore(initialState = {}) {
  * @param {object} initialState
  */
 export function useState(initialState = {}) {
-  return storage.getState(initialState, context, content.render)
+  return storage.getState(initialState, context)
+}
+
+
+/**
+ * Create a meta for the current page if there's no meta provided
+ * @param {string} path
+ * @param {string} meta
+ */
+function metadata(path, meta) {
+  const _path = path.split(/\//)
+  if(meta) {
+    return meta
+  }
+  return {path, base: _path[1], title: document.title}
 }
 
 
 /**
  * Render react dom to root
  * @param {object} document 
- * @param {object} components 
+ * @param {object} chunk 
  */
-export function render({head, body}, components) {
+export function render({head, body}, chunk) {
   const headRoot = ReactDom.createRoot(head)
   const bodyRoot = ReactDom.createRoot(body)
-    
 
   /**
-   * Render content
-   */
-  content.render = function render(data) {
-    /**
-     * Transform back to react jsx object
-     */
-    if(data.source == 'server') {
-      data.children = transform(data.meta.path, data.children, components)
-    }
-    if(data.source == 'browser') {
-      data.children = transform(data.meta.path, body.children, components)
-    }
-
-    headRoot.render(components.head(data.meta))
-    bodyRoot.render(components.body(data))
-  }
-
-  /**
-   * Update when back/forward button of browser is pressed
+   * Update when back/forward button of the browser is pressed
    */
   window.onpopstate = function onpopstate() {
-    update({
-      type: 'route',
-      path: new URL(location.href)
-    })
+    router.route(location.href)
   }
   /**
-   * Make sure the entire page has finished loading, including all dependent resources (images, scripts, CSS files, etc.).
+   * Load page and hydrate
    */
   window.onload = function onload() {
     /**
@@ -152,8 +94,91 @@ export function render({head, body}, components) {
     context.add(window.history.state)
     context.add(persistentStorage.data())
 
-    content.render({meta: pageState(location.pathname), source: body.dataset.source})
+    window.render({source: body.dataset.source})
   }
+    
+
+  /**
+   * Render content
+   */
+  window.render = function render(data) {
+    data.meta = metadata(location.pathname, data.meta)
+
+    /**
+     * Transform back to react object tree
+     */
+    switch(data.source) {
+      case 'server':
+        data.children = transform(data.meta, data.children, chunk.components)
+        break
+      case 'browser':
+        data.children = transform(data.meta, body.children, chunk.components)
+        break
+    }
+
+    headRoot.render(chunk.components.head(data.meta))
+    bodyRoot.render(chunk.components.body(data))
+  }
+}
+
+
+/**
+ * Transform to nested component tree object
+ * @param {object} meta 
+ * @param {object} data 
+ * @param {object} components
+ */
+function transform(meta, data, components) {
+
+  /**
+   * Handles update on component
+   */
+  if(util.isArr(data)) {
+    const node = cache.get(meta.path)
+    if(!node) {
+      return
+    }
+    
+    return View({
+      path: meta.path,
+      component: patcher.patch(node, data, components)
+    })
+  }
+  
+  /**
+   * Handles plain HTML string
+   */
+  if(util.isStr(data)) {
+    const node = document.createElement('template')
+    node.innerHTML = data
+    return toCompnent(meta, node.content.children, components)
+  }
+  
+  /**
+   * Handles HTML DOM tree
+   */
+  if(util.isDom(data)) {
+    const node = Array.from(data).find(v => v.tagName == 'MAIN')
+    if(node) {
+      return toCompnent(meta, node.children, components)
+    }
+  }
+}
+
+
+/**
+ * Prepare for render
+ * @param {object} meta 
+ * @param {object} node 
+ * @param {object} components
+ */
+function toCompnent(meta, node, components) {
+  const component = patcher.toReactObject(node, components)
+  
+  if(component.length) {
+    cache.set(meta.path, component[0])
+  }
+  return View({path: meta.path, component: component[0]})
 }
 
 
@@ -162,7 +187,7 @@ export function render({head, body}, components) {
  * @param {object} props
  */
 export function Provider({children}) {
-  return React.createElement(React.Fragment, {children})
+  return util.create(React.Fragment, {children})
 }
 
 
@@ -170,11 +195,11 @@ export function Provider({children}) {
  * Find current route
  * @param {object} props
  */
-export function Content({children, meta, onChange, ...props}) {
+export function Content({meta, children, onChange, ...props}) {
   /**
    * Render content
    */
-  return React.createElement('main', props, React.Children.map(children, ({props}) => {
+  return util.create('main', props, React.Children.map(children, ({props}) => {
     if(!props.path) {
       throw new ReferenceError(`Property 'path' is required for View component.`)
     }
@@ -184,7 +209,7 @@ export function Content({children, meta, onChange, ...props}) {
         onChange(props)
       }
       if(util.isFunc(props.component)) {
-        return React.createElement(props.component, context.data)
+        return util.create(props.component, context.data)
       }
       return props.component
     }
@@ -201,22 +226,19 @@ export function Link({path, data, text, skip = false, disabled, children, ...pro
     throw new ReferenceError(`No path property found or no value provided on property path.`)
   }
 
-  return React.createElement('a', {
-    ...props,
-    href: path,
-    onClick(e) {
-      e.preventDefault()
+  function onClick(e) {
+    e.preventDefault()
 
-      if(!disabled) {
-        if(skip) {
-          Link.skip(path, data)
-        }
-        else {
-          Link.navigate(path, data)
-        }
+    if(!disabled) {
+      if(skip) {
+        Link.skip(path, data)
+      }
+      else {
+        Link.navigate(path, data)
       }
     }
-  }, text ?? children)
+  }
+  return util.create('a', {...props, href: path, onClick}, text ?? children)
 }
 
 /**
@@ -254,30 +276,26 @@ Link.redirect = function redirect(href) {
 
 /**
  * Skip to new location without reloading the backend
- * @param {string} href 
+ * @param {string} path 
  * @param {string} data
  */
-Link.skip = function skip(href, data = {}) {
-  Link.push(href, data)
+Link.skip = function skip(path, data = {}) {
+  Link.push(path, data)
 
   context.add(data)
   context.add({
-    meta: pageState(href)
+    meta: metadata(path)
   })
-  content.render({meta: context.meta})
+  window.render({meta: context.meta})
 }
 
 /**
  * Navigate without reloading the page
- * @param {string} href 
+ * @param {string} path 
  * @param {string} data
  */
-Link.navigate = function navigate(href, data = {}) {
-  Link.push(href, data)
-  
-  update({
-    type: 'route',
-    path: new URL(href, window.location.origin)
-  })
+Link.navigate = function navigate(path, data = {}) {
   context.add(data)
+  Link.push(path, data)
+  router.route(path, data)
 }

@@ -11,7 +11,6 @@ import {merge, isObj, isArr} from '@vindo/react/util'
 
 
 const REQUEST_TYPES = [
-  'patch',
   'fetch',
   'route',
   'update',

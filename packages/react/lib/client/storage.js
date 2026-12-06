@@ -18,6 +18,7 @@ import {copy, isStr, isObj, isFunc, merge, toHash} from '@vindo/react/util'
 const STATE_RESERVED_KEYS = [
   'set',
   'get',
+  'post',
   'data',
   'update',
 ]

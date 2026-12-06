@@ -10,16 +10,14 @@
 const fs = require('fs')
 const path = require('path')
 const React = require('react')
-const ReactDom = require('react-dom/server')
-const {reduce, getDiff} = require('@vindo/react/reducer')
-const {copy, isArr, isFunc, isStr, merge} = require('@vindo/react/util')
+const util = require('@vindo/react/util')
+const reducer = require('@vindo/react/reducer')
+const ReactServer = require('react-dom/server')
 
 /**
  * Shorthand
  */
-const clone = React.cloneElement
-const create = React.createElement
-const toString = ReactDom.renderToString
+const toString = ReactServer.renderToString
 
 
 /**
@@ -91,8 +89,7 @@ function html(obj) {
  * @param bundle
  */
 function head(children, data, bundle) {
-
-  if(!isArr(children)) {
+  if(!util.isArr(children)) {
     children = [children]
   }
 
@@ -101,7 +98,7 @@ function head(children, data, bundle) {
    */
   if(process.env.NODE_ENV == 'development') {
     children = children.concat(
-      create('script', {key: 0, src: process.env.DEV_SERVER}
+      util.create('script', {key: 0, src: process.env.DEV_SERVER}
     ))
   }
 
@@ -111,7 +108,7 @@ function head(children, data, bundle) {
    */
   if(data.meta.bundle && bundle.file) {
     children = children.concat(
-      create('script', {key: 1, type: 'module', src: bundle.file})
+      util.create('script', {key: 1, type: 'module', src: bundle.file})
     )
   }
 
@@ -131,7 +128,7 @@ function body(children, data) {
    */
   return children.map((child, key) => {
     if(child) {
-      if(!isFunc(child.type)) {
+      if(!util.isFunc(child.type)) {
         return child
       }
       
@@ -141,17 +138,17 @@ function body(children, data) {
         if(data.component) {
           children = children.filter(v => v.props.path !== meta.path)
           children = children.concat(
-            create(React.Fragment, {
+            util.create(React.Fragment, {
               key: null,
               path: meta.path,
-              component: reduce(data.component, meta)
+              component: reducer.reduce(data.component, meta)
             })
           )
         }
-        return clone(child, {key, meta}, children)
+        return util.clone(child, {key, meta}, children)
       }
 
-      return clone(child, {key, meta})
+      return util.clone(child, {key, meta})
     }
   })
 }
@@ -230,12 +227,12 @@ function getReactDOM(bundle, data) {
   
 
   function children(child, key) {
-    const props = copy(child.props)
+    const props = util.copy(child.props)
     /**
      * Add script and bundle to the head component
      */
     if(child.type == 'head') {
-      return clone(child, {
+      return util.clone(child, {
         key,
         children: head(props.children, data, bundle)
       })
@@ -247,7 +244,7 @@ function getReactDOM(bundle, data) {
       if(data.component) {
         props['data-source'] = data.source
       }
-      return clone(child, {
+      return util.clone(child, {
         key,
         ...props,
         children: body(props.children, data),
@@ -256,7 +253,7 @@ function getReactDOM(bundle, data) {
   }
 
   return html(
-    clone(root, {
+    util.clone(root, {
       lang: 'en',
       children: root.props.children.map(children)
     })
@@ -287,10 +284,10 @@ function getState(request) {
 
   switch(request.method) {
     case 'GET':
-      merge(state.data, request.query)
+      util.merge(state.data, request.query)
       break
     case 'POST':
-      merge(state.data, request.body)
+      util.merge(state.data, request.body)
       break
   }
   state.eventId = make(request.method, request.pathname.slice(1))
@@ -341,11 +338,11 @@ exports.server = function server(conf = {}) {
      * Create fetch event
      */
     function fetchEvent(method, args) {
-      if(isStr(args[0])) {
+      if(util.isStr(args[0])) {
         events.on(make(method, args[0]), args[1])
       }
       
-      if(isFunc(args[0])) {
+      if(util.isFunc(args[0])) {
         const eventId = make(method, meta.path.slice(1))
         if(!events.has(eventId)) {
           events.on(eventId, args[0])
@@ -391,7 +388,7 @@ exports.server = function server(conf = {}) {
              */
             return response.json({
               source: 'server',
-              children: toString(reduce(data.component, meta))
+              children: toString(reducer.reduce(data.component, meta))
             })
           }
           break
@@ -407,7 +404,7 @@ exports.server = function server(conf = {}) {
             if(cached) {
               return response.json({
                 source: 'server',
-                children: getDiff(cached, data.component)
+                children: reducer.getDiff(cached, data.component)
               })
             }
             /**
@@ -419,7 +416,7 @@ exports.server = function server(conf = {}) {
 
               return response.json({
                 source: 'server',
-                children: toString(reduce(data.component, meta))
+                children: toString(reducer.reduce(data.component, meta))
               }) 
             }
           }

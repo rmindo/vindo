@@ -10,6 +10,15 @@
 import util from '@vindo/react/util'
 
 
+
+/**
+ * Default
+ */
+export default {
+  reduce,
+  getDiff
+}
+
 /**
  * Constructs the hierarchical path of an element.
  * The index represents the element's position among its siblings.

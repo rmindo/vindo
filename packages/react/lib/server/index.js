@@ -11,7 +11,8 @@ const fs = require('fs')
 const path = require('path')
 const React = require('react')
 const ReactDom = require('react-dom/server')
-const {isArr, isFunc, isStr, merge, reduce} = require('@vindo/react/util')
+const {reduce, getDiff} = require('@vindo/react/reducer')
+const {copy, isArr, isFunc, isStr, merge} = require('@vindo/react/util')
 
 /**
  * Shorthand
@@ -110,7 +111,7 @@ function head(children, data, bundle) {
    */
   if(data.meta.bundle && bundle.file) {
     children = children.concat(
-      create('script', {key: 1, id: 'bundle', type: 'module', src: bundle.file})
+      create('script', {key: 1, type: 'module', src: bundle.file})
     )
   }
 
@@ -124,14 +125,7 @@ function head(children, data, bundle) {
  * @param {object} args
  */
 function body(children, data) {
-  if(!children) {
-    return
-  }
-
-  if(!isArr(children)) {
-    children = [children]
-  }
-
+  const meta = data.meta
   /**
    * Add meta data
    */
@@ -142,16 +136,22 @@ function body(children, data) {
       }
       
       if(child.type.name === 'Content') {
-        return clone(child, {key, meta: data.meta}, child.props.children.concat(
-          create(React.Fragment, {
-            key: null,
-            path: data.meta.path,
-            component: data.children
-          })
-        ))
+        var children = child.props.children
+
+        if(data.component) {
+          children = children.filter(v => v.props.path !== meta.path)
+          children = children.concat(
+            create(React.Fragment, {
+              key: null,
+              path: meta.path,
+              component: reduce(data.component, meta)
+            })
+          )
+        }
+        return clone(child, {key, meta}, children)
       }
 
-      return clone(child, {key, meta: data.meta})
+      return clone(child, {key, meta})
     }
   })
 }
@@ -226,37 +226,39 @@ function getReactDOM(bundle, data) {
   if(!data) {
     return
   }
-  const app = getRoot(bundle.entry, data.meta)
+  const root = getRoot(bundle.entry, data.meta)
   
 
   function children(child, key) {
-
+    const props = copy(child.props)
     /**
      * Add script and bundle to the head component
      */
     if(child.type == 'head') {
       return clone(child, {
         key,
-        children: head(child.props.children, data, bundle)
+        children: head(props.children, data, bundle)
       })
     }
     /**
      * Add props to each children of the body component
      */
     if(child.type == 'body') {
+      if(data.component) {
+        props['data-source'] = data.source
+      }
       return clone(child, {
         key,
-        ...child.props,
-        children: body(child.props.children, data),
-        ['data-source']: data.children && 'browser',
+        ...props,
+        children: body(props.children, data),
       })
     }
   }
 
   return html(
-    clone(app, {
+    clone(root, {
       lang: 'en',
-      children: app.props.children.map(children)
+      children: root.props.children.map(children)
     })
   )
 }
@@ -271,11 +273,16 @@ function getState(request) {
   const state = {
     data: {},
     type: 'initial',
+    path: request.pathname,
   }
 
+  const path = request.get('x-request-path')
   const type = request.get('x-request-type')
   if(type) {
     state.type = type
+  }
+  if(path) {
+    state.path = path
   }
 
   switch(request.method) {
@@ -296,12 +303,9 @@ function getState(request) {
  * Middleware
  */
 exports.server = function server(conf = {}) {
+  const cache = new Map()
+
   return async function(request, response, next, {meta, vindo, events}) {
-    meta.create({
-      bundle: true,
-      base: request.base,
-      path: request.pathname
-    })
     /**
      * Exclude path with extensions
      */
@@ -312,6 +316,26 @@ exports.server = function server(conf = {}) {
     const state = getState(request)
     const bundle = getBundle(request, vindo)
 
+
+    meta.create({
+      bundle: true,
+      base: request.base,
+      path: request.pathname
+    })
+    meta.initial = function initial(data) {
+      meta.create(data)
+      meta.create(state.data)
+    }
+
+    /**
+     * Clear cache before setting new
+     */
+    function save(data) {
+      cache.clear()
+      if(data) {
+        cache.set(state.path, data)
+      }
+    }
 
     /**
      * Create fetch event
@@ -339,33 +363,69 @@ exports.server = function server(conf = {}) {
          */
         case 'initial':
           if(data) {
+            save(data.component)
+            /**
+             * Reduce components if js bundle is enabled before sending to client
+             */
             return getReactDOM(bundle, data)
           }
           break
         /**
-         * HTTP request
+         * Handle fetch HTTP request
          */
         case 'fetch':
+          cache.clear()
+          
           if(!events.has(state.eventId)) {
             throw new Error(`No ${request.method} response initiated for ${request.pathname}.`)
           }
-          return response.json(
-            await events.emit(state.eventId, state.data)
-          )
+          return response.json(await events.emit(state.eventId, state.data))
         /**
-         * Update page
+         * Handles changing page
          */
         case 'route':
+          if(data) {
+            save(data.component)
+            /**
+             * Handles routes, components are reduced before sending to the client and hydrate
+             */
+            return response.json({
+              source: 'server',
+              children: toString(reduce(data.component, meta))
+            })
+          }
+          break
+        /**
+         * Handles page content update
+         */
         case 'update':
           if(data) {
-            if(meta.bundle && data.children) {
-              data.children = toString(data.children)
+            const cached = cache.get(state.path)
+            /**
+             * Get the changes of old component and new component
+             */
+            if(cached) {
+              return response.json({
+                source: 'server',
+                children: getDiff(cached, data.component)
+              })
             }
-            return response.json(data)
+            /**
+             * Handles mixed content (components from backend and frontend rendered conditionally),
+             * if no changes (in this case no old content cached to compare with the new) then send a reduced elements as string
+             */
+            else {
+              save(data.component)
+
+              return response.json({
+                source: 'server',
+                children: toString(reduce(data.component, meta))
+              }) 
+            }
           }
           break
       }
-      next({state: state.data, wildcard: conf.wildcard})
+      next({state: state.data, wildcardIndex: conf.wildcardIndex})
     }
 
     /**
@@ -384,8 +444,8 @@ exports.server = function server(conf = {}) {
     /**
      * Render component
      */
-    events.on('__render', function(children) {
-      return dispatch(state.type, {children: reduce(state.type, children), meta: meta.data, source: 'server'})
+    events.on('__render', function(component) {
+      return dispatch(state.type, {component, meta, source: 'browser'})
     })
 
     await dispatch(state.type)

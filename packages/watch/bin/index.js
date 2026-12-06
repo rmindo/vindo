@@ -2,6 +2,7 @@
 
 
 const fs = require('fs')
+const os = require('os')
 const path = require('path')
 const chokidar = require('chokidar')
 const syncReadline = require('readline')
@@ -17,7 +18,7 @@ const cwd = process.cwd()
 /**
  * Input history
  */
-const file = path.join(__dirname, '.history')
+const file = path.join(os.homedir(), '.vindowatch_history')
 if(fs.existsSync(file)) {
   history = fs.readFileSync(file, 'utf8')
     .split('\n')

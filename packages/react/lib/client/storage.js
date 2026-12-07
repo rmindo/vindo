@@ -13,17 +13,6 @@ import {copy, isStr, isObj, isFunc, merge, toHash} from '@vindo/react/util'
 
 
 /**
- * Reserved keys of state
- */
-const STATE_RESERVED_KEYS = [
-  'set',
-  'get',
-  'post',
-  'data',
-  'update',
-]
-
-/**
  * List of state keys
  */
 export const listners = {}

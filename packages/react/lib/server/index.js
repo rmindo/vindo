@@ -299,7 +299,6 @@ function getState(request, meta) {
     )
   }
 
-  console.log(state)
   return state
 }
 
@@ -430,7 +429,7 @@ exports.server = function server(conf = {}) {
           }
           break
       }
-      next({state: state.data, wildcardIndex: conf.wildcardIndex})
+      next({wildcardIndex: conf.wildcardIndex})
     }
 
     /**

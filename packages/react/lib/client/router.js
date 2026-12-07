@@ -94,7 +94,7 @@ export function pipe(setter) {
   return new Proxy(target, {
     get(target, key) {
       if(!target[key]) {
-        throw new ReferenceError(`Property "${String(key)}" does not exist.`)
+        throw new ReferenceError(`Property '${key}' does not exist.`)
       }
 
       return function() {

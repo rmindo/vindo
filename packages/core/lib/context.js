@@ -198,7 +198,6 @@ exports.getLibs = async function getLibs(files = [], ctx, conf) {
 
 /**
  * * Meta data
- * @param {object} data Default data
  */
 function metadata() {
   const target = {

@@ -265,8 +265,9 @@ function getReactDOM(bundle, data) {
  * State response
  * 
  * @param {object} request
+ * @param {object} meta
  */
-function getState(request) {
+function getState(request, meta) {
   const state = {
     data: {},
     type: 'initial',
@@ -275,12 +276,9 @@ function getState(request) {
 
   const path = request.get('x-request-path')
   const type = request.get('x-request-type')
-  if(type) {
-    state.type = type
-  }
-  if(path) {
-    state.path = path
-  }
+
+  if(type) state.type = type
+  if(path) state.path = path
 
   switch(request.method) {
     case 'GET':
@@ -292,6 +290,16 @@ function getState(request) {
   }
   state.eventId = make(request.method, request.pathname.slice(1))
 
+  /**
+   * Initial state
+   */
+  meta.initial = function initial(data) {
+    meta.create(
+      util.merge(data, state.data)
+    )
+  }
+
+  console.log(state)
   return state
 }
 
@@ -310,19 +318,19 @@ exports.server = function server(conf = {}) {
       return next()
     }
 
-    const state = getState(request)
+    const state = getState(request, meta)
     const bundle = getBundle(request, vindo)
 
 
+    /**
+     * Emit state change (POST request)
+     */
+    meta.create(state.data)
     meta.create({
       bundle: true,
       base: request.base,
       path: request.pathname
     })
-    meta.initial = function initial(data) {
-      meta.create(data)
-      meta.create(state.data)
-    }
 
     /**
      * Clear cache before setting new

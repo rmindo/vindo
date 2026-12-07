@@ -230,12 +230,6 @@ export function getState(initialState = {}) {
     throw TypeError('State hook only allow object as parameter.')
   }
 
-  STATE_RESERVED_KEYS.forEach((key) => {
-    if(key in initialState) {
-      throw TypeError(`You can't override a reserved key '${key}'.`)
-    }
-  })
-  
   merge(current, state)
 
   return new Proxy({

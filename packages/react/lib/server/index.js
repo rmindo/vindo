@@ -242,7 +242,7 @@ function getReactDOM(bundle, data) {
      */
     if(child.type == 'body') {
       if(data.component) {
-        props['data-source'] = data.source
+        props['data-utilize'] = data.utilize
       }
       return util.clone(child, {
         key,
@@ -394,7 +394,7 @@ exports.server = function server(conf = {}) {
              * Handles routes, components are reduced before sending to the client and hydrate
              */
             return response.json({
-              source: 'server',
+              utilize: 'server',
               children: toString(reducer.reduce(data.component, meta))
             })
           }
@@ -410,7 +410,7 @@ exports.server = function server(conf = {}) {
              */
             if(cached) {
               return response.json({
-                source: 'server',
+                utilize: 'server',
                 children: reducer.getDiff(cached, data.component)
               })
             }
@@ -422,7 +422,7 @@ exports.server = function server(conf = {}) {
               save(data.component)
 
               return response.json({
-                source: 'server',
+                utilize: 'server',
                 children: toString(reducer.reduce(data.component, meta))
               }) 
             }
@@ -449,7 +449,7 @@ exports.server = function server(conf = {}) {
      * Render component
      */
     events.on('__render', function(component) {
-      return dispatch(state.type, {component, meta, source: 'browser'})
+      return dispatch(state.type, {component, meta, utilize: 'browser'})
     })
 
     await dispatch(state.type)

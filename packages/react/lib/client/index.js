@@ -94,7 +94,7 @@ export function render({head, body}, chunk) {
     context.add(window.history.state)
     context.add(persistentStorage.data())
 
-    window.render({source: body.dataset.source})
+    window.render({utilize: body.dataset.utilize})
   }
     
 
@@ -107,7 +107,7 @@ export function render({head, body}, chunk) {
     /**
      * Transform back to react object tree
      */
-    switch(data.source) {
+    switch(data.utilize) {
       case 'server':
         data.children = transform(data.meta, data.children, chunk.components)
         break

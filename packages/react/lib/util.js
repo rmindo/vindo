@@ -32,6 +32,7 @@ export default {
   toHash,
   create,
   isValid,
+  toArray,
   stringify,
   toCamelCase,
   to16CharHash,
@@ -73,11 +74,11 @@ export function isNum(val) {
 export function isStr(val) {
   return val && typeof val === 'string' && {}.toString.call(val) === '[object String]'
 }
-export function isFunc(val) {
-  return val && typeof val === 'function' && {}.toString.call(val) === '[object Function]'
-}
 export function isObj(val) {
   return val && typeof val === 'object' && val.constructor === Object && Object.prototype === Object.getPrototypeOf(val)
+}
+export function isFunc(val) {
+  return val && typeof val === 'function' && {}.toString.call(val) === '[object Function]' || val && val.constructor.name === 'AsyncFunction'
 }
 
 
@@ -87,6 +88,15 @@ export function isObj(val) {
  */
 export function toHash(obj) {
   return to16CharHash(JSON.stringify(obj))
+}
+
+
+/**
+ * Normalize children as array
+ * @param {object} children
+ */
+export function toArray(children) {
+  return React.Children.toArray(children)
 }
 
 

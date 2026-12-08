@@ -29,17 +29,6 @@ function getPath(parent, index) {
   return `${parent}.${index}`
 }
 
-/**
- * Normalize children as array
- * @param {array|object} children
- */
-function toArray(children) {
-  if(!util.isArr(children)) {
-    children = [children]
-  }
-  return children
-}
-
 
 /**
  * Deeply compares two values.
@@ -200,8 +189,8 @@ export function getDiff(oldComponent, newComponent) {
       changes.push({path, data: props})
     }
 
-    const oldList = toArray(oldElement.props.children)
-    const newList = toArray(newElement.props.children)
+    const oldList = util.toArray(oldElement.props.children)
+    const newList = util.toArray(newElement.props.children)
     /**
      * Recursively compares nested children.
      * This continues until the deepest child is reached.
@@ -233,7 +222,7 @@ export function reduce(children, meta) {
    * Traverse down to the deepest and last element.
    */
   function traverse(children) {
-    return toArray(children).map((child, key) => {
+    return util.toArray(children).map((child, key) => {
       if(!child) return child
 
       if(util.isFunc(child.type)) {

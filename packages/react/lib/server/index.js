@@ -126,14 +126,14 @@ function body(children, data) {
   /**
    * Add meta data
    */
-  return children.map((child, key) => {
+  return util.toArray(children).map((child, key) => {
     if(child) {
       if(!util.isFunc(child.type)) {
         return child
       }
       
       if(child.type.name === 'Content') {
-        var children = child.props.children
+        var children = util.toArray(child.props.children)
 
         if(data.component) {
           children = children.filter(v => v.props.path !== meta.path)

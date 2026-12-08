@@ -1,6 +1,5 @@
 const util = require('./util')
-const option = require('./option')
-const { compile } = require('sass')
+const option = require('../option')
 
 
 const file = util.file

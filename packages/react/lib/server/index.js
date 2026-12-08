@@ -378,11 +378,6 @@ exports.server = function server(conf = {}) {
          * Handle fetch HTTP request
          */
         case 'fetch':
-          cache.clear()
-          
-          if(!events.has(state.eventId)) {
-            throw new Error(`No ${request.method} response initiated for ${request.pathname}.`)
-          }
           return response.json(await events.emit(state.eventId, state.data))
         /**
          * Handles changing page

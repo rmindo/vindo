@@ -96,7 +96,7 @@ export function render({head, body}, chunk) {
 
     window.render({utilize: body.dataset.utilize})
   }
-    
+
 
   /**
    * Render content
@@ -115,8 +115,15 @@ export function render({head, body}, chunk) {
         data.children = transform(data.meta, body.children, chunk.components)
         break
     }
-
-    headRoot.render(chunk.components.head(data.meta))
+    /**
+     * Only hydrate the head on route request
+     */
+    if(window.requestType == 'route') {
+      headRoot.render(chunk.components.head(data.meta))
+    }
+    /**
+     * Hydrate body
+     */
     bodyRoot.render(chunk.components.body(data))
   }
 }

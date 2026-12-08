@@ -212,6 +212,9 @@ function metadata() {
 
   return new Proxy(target, {
     set(target, key, value) {
+      if(['data','reset','create'].includes(key)) {
+        throw new TypeError(`Cannot assign to read-only property '${key}'`)
+      }
       if(typeof value == 'string') {
         target.data[key] = value
       }
